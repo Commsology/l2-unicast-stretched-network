@@ -1,0 +1,33 @@
+# Copy this file to terraform.tfvars and replace the values for your own environment.
+# Credentials come from environment variables: TF_VAR_ibmcloud_api_key, TF_VAR_vcenter_*, TF_VAR_nsx_*
+
+region              = "eu-de"
+zone                = "eu-de-1"
+resource_group_name = "l2ext-rg"
+vpc_name            = "l2ext-vpc"
+
+subnet_a_cidr = "192.168.10.0/24"
+subnet_b_cidr = "192.168.20.0/24"
+
+# Name of your existing Transit Gateway
+tgw_name = "<transit-gateway-name>"
+
+jumbo_frames = true
+underlay_mtu = 9000
+wg_mtu       = 8940
+vxlan_mtu    = 8800
+
+# Classic VLAN transport address of the L2 VPN host in VMware
+vmware_l2vpn_host_ip = "<l2vpn-host-ip>"
+vmware_vm_a_ip       = "192.168.10.50"
+vmware_vm_b_ip       = "192.168.10.60"
+
+# Names of your existing NSX objects
+nsx_t0_gateway        = "<t0-gateway-name>"
+nsx_t1_gateway        = "l2ext-t1"
+nsx_overlay_tz        = "<overlay-transport-zone-name>"
+nsx_t0_locale_service = "<t0-locale-service-name>"
+
+# These must be provided: discovered from your existing T0 configuration
+# nsx_t0_private_uplink_ip = "<t0-private-uplink-ip>"
+# nsx_t0_public_snat_ip    = "<t0-public-snat-ip>"
