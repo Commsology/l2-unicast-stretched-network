@@ -40,7 +40,7 @@ VPC Subnet B (192.168.20.0/24)             VMware (192.168.10.0/24)
 
 ## How It Works
 
-VXLAN carries L2 frames between the two sites via a bridge (br0) on each side. WireGuard encrypts the VXLAN so the VPC fabric's source validation and unknown unicast rules don't block bridged VMware frames.
+VXLAN carries L2 frames between the two sites via a bridge (br0) on each side. VXLAN encapsulation wraps inner Ethernet frames (with foreign VMware MACs) inside standard UDP, and the fabric only validates the outer frame, which carries the VNI's own MAC (lab test 12, 8 April 2026: a VXLAN tunnel without WireGuard carried frames with a foreign inner MAC). WireGuard encrypts the VXLAN transport for confidentiality, integrity and mutual authentication, so the design can run over public networks.
 
 Each VMware IP must be reserved on a Subnet A VNI via the VPC API — the fabric only proxy-ARPs and delivers traffic for API-reserved IPs. Without the reservation, VSIs can't even ARP for VMware destinations. Infrastructure IPs (.253, .254) are reserved statically during provisioning. VMware VM IPs are auto-managed by the route daemon, which discovers them from the br0 neighbor table and creates/removes VNI reservations dynamically. When a VNI fills (8 IPs max), the daemon automatically creates a new VNI on Subnet A and attaches it to the VSI — scaling up to the profile's NIC limit (e.g., 9 Subnet A VNIs on cx3d-24x60 = ~60 VMware VMs).
 
@@ -56,7 +56,7 @@ The route daemon watches for both VPC VSIs (via the VPC API) and VMware VMs (via
 
 - IBM Cloud CLI with VPC infrastructure plugin (`ibmcloud plugin install vpc-infrastructure`)
 - `jq`, `ssh`, `scp`, `curl`
-- `.env` file with IBM Cloud API key, vCenter, and NSX credentials (see `.env.example`)
+- `.env` file in the project root with IBM Cloud API key, vCenter, and NSX credentials (`lib/common.sh` loads it)
 - Existing Transit Gateway connecting VPC and VMware
 
 ### Deploy
@@ -95,7 +95,7 @@ bash scripts/build/99-teardown.sh
 VPC, Transit Gateway, and VMware all support MTU 9000. To enable:
 
 ```bash
-# In config/vpc.conf, change:
+# In scripts/build/00-vpc.conf, change:
 JUMBO_FRAMES="true"
 
 # Then re-run scripts 06 and 07 to apply
@@ -107,7 +107,7 @@ This eliminates the MTU penalty from tunnel encapsulation (inner MTU goes from 1
 
 | File | Purpose |
 |------|---------|
-| `config/vpc.conf` | All tuneable parameters: CIDRs, WireGuard, VXLAN, VMware details, jumbo frames |
+| `scripts/build/00-vpc.conf` | All tuneable parameters: CIDRs, WireGuard, VXLAN, VMware details, jumbo frames |
 | `.env` | Credentials: IBM Cloud API key, vCenter/NSX usernames and passwords (**never commit**) |
 | `state/resources.env` | Runtime state: resource IDs captured during provisioning (used for idempotency and teardown) |
 
@@ -117,6 +117,7 @@ This eliminates the MTU penalty from tunnel encapsulation (inner MTU goes from 1
 
 | Script | Purpose |
 |--------|---------|
+| `00-check-prereqs.sh` | Checks tools, plugins, credentials, IBM Cloud login, vCenter and NSX access, and the Transit Gateway (`--vpc` or `--vmware` limits it) |
 | `01-setup-vmware.sh` | NSX T1 gateway, segments, MAC discovery profile, OVA deploy, VMs |
 | `02-generate-ssh-key.sh` | Generate SSH key pair for VSI access |
 | `03-vpc-provision.sh` | VPC, subnets, SSH key upload |
@@ -128,7 +129,7 @@ This eliminates the MTU penalty from tunnel encapsulation (inner MTU goes from 1
 | `09-test-vsi-provision.sh` | Test VSIs on Subnet A |
 | `10-configure-l2vpn-vsi.sh` | WireGuard + VXLAN bridge on L2 VPN VSI, deploy route daemon |
 | `11-configure-vmware-tunnel.sh` | WireGuard + VXLAN bridge on VMware L2 VPN Host, static ARP entries |
-| `12-deploy-health-server.sh` | Deploy health & config web UI to both L2 VPN devices ([docs](https://github.com/neil1taylor/l2-unicast-stretched-network/blob/main/docs/health-ui.md)) |
+| `12-deploy-health-server.sh` | Deploy health & config web UI to both L2 VPN devices ([docs](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/health-ui.md)) |
 | `99-teardown.sh` | Delete all resources in reverse dependency order |
 
 ### Daemon (deployed to L2 VPN VSI by script 10)
@@ -165,8 +166,8 @@ This eliminates the MTU penalty from tunnel encapsulation (inner MTU goes from 1
 
 ## Documentation
 
-- **[Tutorial part 1](https://github.com/neil1taylor/l2-unicast-stretched-network/blob/main/docs/tutorial.md)** and **[part 2](https://github.com/neil1taylor/l2-unicast-stretched-network/blob/main/docs/tutorial-part-2.md)** — Step-by-step deployment guide in two parts: prerequisites, each step with expected output, verification, troubleshooting, teardown, and recovery
+- **[Tutorial part 1](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/tutorial.md)** and **[part 2](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/tutorial-part-2.md)** — Step-by-step deployment guide in two parts: prerequisites, each step with expected output, verification, troubleshooting, teardown, and recovery
 - **[design.md](design.md)** — Full technical design: HCX comparison, VPC fabric internals, all 6 traffic flows, /32 route architecture, performance considerations, troubleshooting
 - **[Terraform and Ansible guide](docs/terraform-ansible-guide.md)** — The same deployment with Terraform and Ansible instead of the numbered scripts
 - **[VPC L2 behavior](docs/vpc-l2-behavior.md)** — VPC L2 fabric behavior findings from testing
-- **[Health UI](https://github.com/neil1taylor/l2-unicast-stretched-network/blob/main/docs/health-ui.md)** — Health & config web UI: deployment, API reference, config change workflow, troubleshooting
+- **[Health UI](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/health-ui.md)** — Health & config web UI: deployment, API reference, config change workflow, troubleshooting

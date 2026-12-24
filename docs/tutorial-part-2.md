@@ -15,7 +15,7 @@ By the end of the two parts you will have:
 - Two test VSIs in the VPC and two VMs in VMware that reach each other across the tunnel.
 - A passing test run for every layer of the stack.
 
-For the technical deep dive (traffic flows, VPC fabric behavior, troubleshooting), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/neil1taylor/l2-unicast-stretched-network/blob/main/design.md).
+For the technical deep dive (traffic flows, VPC fabric behavior, troubleshooting), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/commsology/l2-unicast-stretched-network/blob/main/design.md).
 
 ## Terms used in this tutorial
 
@@ -31,7 +31,7 @@ For the technical deep dive (traffic flows, VPC fabric behavior, troubleshooting
 
 ## Before you begin
 
-- Run every command from the root of the clone of [neil1taylor/l2-unicast-stretched-network](https://github.com/neil1taylor/l2-unicast-stretched-network), as in part 1. `<vmware-host-ip>` means `VMWARE_L2VPN_HOST_IP` in `scripts/build/00-vpc.conf`. The commands use 192.168.20.4 for the L2 VPN VSI; use `L2VPN_PRIVATE_IP` from `state/resources.env` if yours differs.
+- Run every command from the root of the clone of [commsology/l2-unicast-stretched-network](https://github.com/commsology/l2-unicast-stretched-network), as in part 1. `<vmware-host-ip>` means `VMWARE_L2VPN_HOST_IP` in `scripts/build/00-vpc.conf`. The commands use 192.168.20.4 for the L2 VPN VSI; use `L2VPN_PRIVATE_IP` from `state/resources.env` if yours differs.
 - [Deploy a stretched L2 network from VMware to IBM Cloud VPC](tutorial.md) (part 1), steps 1 to 6, completed: the SSH key, VMware setup, VPC and subnets, Transit Gateway connection, security groups and L2 VPN VSI exist.
 
 ## Step 7: Trusted Profile

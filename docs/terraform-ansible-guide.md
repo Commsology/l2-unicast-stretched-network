@@ -30,14 +30,14 @@ Both approaches produce the same result. The Terraform and Ansible path adds dec
 
 ### Get the repository
 
-The Terraform code, the Ansible playbooks, the `Makefile` and the helper scripts are in the public repository [neil1taylor/l2-unicast-stretched-network](https://github.com/neil1taylor/l2-unicast-stretched-network). Clone it and run every command in this guide from the root of the clone:
+The Terraform code, the Ansible playbooks, the `Makefile` and the helper scripts are in the public repository [commsology/l2-unicast-stretched-network](https://github.com/commsology/l2-unicast-stretched-network). Clone it and run every command in this guide from the root of the clone:
 
 ```bash
-git clone https://github.com/neil1taylor/l2-unicast-stretched-network.git
+git clone https://github.com/commsology/l2-unicast-stretched-network.git
 cd l2-unicast-stretched-network
 ```
 
-The guide reads your credentials from a `.env` file in the root of the clone. Its contents are listed in step 1 of the [stretched network tutorial](https://github.com/neil1taylor/l2-unicast-stretched-network/blob/main/docs/tutorial.md).
+The guide reads your credentials from a `.env` file in the root of the clone. Its contents are listed in step 1 of the [stretched network tutorial](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/tutorial.md).
 
 ### Tools
 

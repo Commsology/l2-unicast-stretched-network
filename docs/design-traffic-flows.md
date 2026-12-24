@@ -89,7 +89,7 @@ Standard VMware routing — no bridge involvement.
 
 ### 5. VSI → External (e.g., test-vsi-1 .5 → internet)
 
-All internet egress from Subnet A VSIs flows through VMware's NSX T1/T0. External IP = T0 SNAT address (158.177.127.5).
+All internet egress from Subnet A VSIs flows through VMware's NSX T1/T0. External IP = T0 SNAT address (203.0.113.5).
 
 **Outbound:**
 1. test-vsi-1 sends to internet — VPC custom route `0.0.0.0/0 → 192.168.20.4` delivers to ens3/br0
