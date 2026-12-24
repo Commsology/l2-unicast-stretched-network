@@ -273,7 +273,7 @@ def flow3():
     # Step 4: SNAT -> internet
     c.append(step_num(f"{p}S4", 4, color, x=970, y=395))
     c.append(arrow(f"{p}E4", color, source=f"{p}T0", target=f"{p}INET"))
-    c.append(elabel(f"{p}E4L", "SNAT .10.X -> 158.177.127.5\n-> internet", f"{p}E4"))
+    c.append(elabel(f"{p}E4L", "SNAT .10.X -> 203.0.113.5\n-> internet", f"{p}E4"))
 
     c.append(note(f"{p}SUM",
         "<b>Key:</b> VMware T1 is default GW for all workloads. "

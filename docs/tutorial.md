@@ -11,7 +11,7 @@ By the end of the two parts you will have:
 - Two test VSIs in the VPC and two VMs in VMware that reach each other across the tunnel.
 - A passing test run for every layer of the stack.
 
-Each step tells you what it does, what to run, what to check, and what to do if it fails. This page covers steps 1 to 6; [part 2](tutorial-part-2.md) covers steps 7 to 12, cleanup and recovery. For the technical deep dive (traffic flows, VPC fabric behavior, troubleshooting), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/neil1taylor/l2-unicast-stretched-network/blob/main/design.md).
+Each step tells you what it does, what to run, what to check, and what to do if it fails. This page covers steps 1 to 6; [part 2](tutorial-part-2.md) covers steps 7 to 12, cleanup and recovery. For the technical deep dive (traffic flows, VPC fabric behavior, troubleshooting), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/commsology/l2-unicast-stretched-network/blob/main/design.md).
 
 ![Stretched network between VMware and IBM Cloud VPC](images/tutorial-stretched-network.drawio.svg)
 
@@ -38,10 +38,10 @@ Each step tells you what it does, what to run, what to check, and what to do if 
 
 ### Get the scripts
 
-Every step runs a script from the public repository [neil1taylor/l2-unicast-stretched-network](https://github.com/neil1taylor/l2-unicast-stretched-network). Clone it and run every command in this tutorial from the root of the clone:
+Every step runs a script from the public repository [commsology/l2-unicast-stretched-network](https://github.com/commsology/l2-unicast-stretched-network). Clone it and run every command in this tutorial from the root of the clone:
 
 ```bash
-git clone https://github.com/neil1taylor/l2-unicast-stretched-network.git
+git clone https://github.com/commsology/l2-unicast-stretched-network.git
 cd l2-unicast-stretched-network
 ```
 
