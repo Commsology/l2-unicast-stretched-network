@@ -8,3 +8,5 @@ l2ext_key.pub
 __pycache__/
 *.pyc
 .venv/
+.claude/settings.local.json
+terraform/terraform.tfvars

@@ -27,4 +27,4 @@ Key to the diagram:
 
 ## Next steps
 
-For traffic flows, VPC fabric behaviour and troubleshooting, read the design pages in the L2 stretched network guides.
+For traffic flows and VPC fabric behaviour, read the design pages in the L2 stretched network guides. Each tutorial step says what to do if it fails.

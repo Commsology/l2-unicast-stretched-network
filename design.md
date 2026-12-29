@@ -43,11 +43,11 @@ The one significant difference: **VPC has no BUM traffic** (broadcast, unknown u
 
 The approach uses:
 
-- **VXLAN-over-WireGuard tunnel** between a Linux VSI in VPC (L2 VPN VSI) and a Linux VM on VMware (L2 VPN Host) — WireGuard encrypts the transport because VPC fabric blocks unencrypted VXLAN
+- **VXLAN-over-WireGuard tunnel** between a Linux VSI in VPC (L2 VPN VSI) and a Linux VM on VMware (L2 VPN Host) — VXLAN keeps the VMware MAC addresses inside UDP, where the VPC fabric does not look ([test 12](docs/vpc-l2-behavior.md)), and WireGuard encrypts and authenticates the transport
 - **Linux bridges** (br0) on both sides bridging the local NIC with vxlan0 — MAC learning handles forwarding automatically
 - **NSX MAC discovery profile** (`mac_learning_enabled` + `unknown_unicast_flooding_enabled`) on the workload segment so NSX forwards frames with unknown (VPC) MACs
 - **ARP suppression** (`neigh_suppress on`) to replace broadcast-based ARP — the bridge caches answers and responds locally
-- **/32 return routes** on the L2 VPN VSI so that traffic from VMware to VPC Subnet A VSIs routes via the VPC gateway instead of back through the bridge — managed automatically by a polling daemon
+- **/32 return routes** on the L2 VPN VSI so that traffic from VMware to VPC Subnet A VSIs goes out through a Subnet A interface instead of back through the bridge — managed automatically by a polling daemon
 - **VPC egress custom route** (`0.0.0.0/0 → L2 VPN VSI`) on Subnet A so all VSI traffic flows through the bridge to VMware's gateway
 
 ## Architecture
@@ -63,11 +63,11 @@ Subnet A  192.168.10.0/24                    Workload Segment  192.168.10.0/24
   Egress CR 0.0.0.0/0 → L2 VPN VSI
                                              L2 VPN Host (Ubuntu, 2 NICs)
 Subnet B  192.168.20.0/24 (transit)               ens192: 10.134.159.122 (classic VLAN 832) │
-  L2 VPN VSI (cx3d-24x60, 10 NICs)             ens224: workload segment ──┐
+  L2 VPN VSI (cx2-2x4 by default)              ens224: workload segment ──┐
   ens3 (192.168.20.x) ─┐                                                    br0
                      br0 (neigh_suppress)                           vxlan0 ─┘
   vxlan0 ────────────┘                           vxlan0 ─┘
-  ens9..ens17: Subnet A VNIs (auto-managed, up to 9)
+  ens9 onwards: Subnet A VNIs (auto-managed, up to 4)
        │                                              │
        └── VXLAN VNI 100 (172.16.255.1 ↔ 172.16.255.2) ──┘
               │                                    │
@@ -91,8 +91,8 @@ NSX MAC discovery profile required on workload segment (mac_learning + unknown_u
 
 - IBM Cloud VPC Custom Routes: https://cloud.ibm.com/docs/vpc?topic=vpc-create-vpc-route
 - IBM Cloud VPC IP Spoofing: https://cloud.ibm.com/docs/vpc?topic=vpc-ip-spoofing-about
-- NSX-T API Reference: https://developer.vmware.com/apis/nsx-t
-- VMware PowerCLI Reference: https://developer.vmware.com/docs/powercli
+- NSX-T API Reference: https://developer.broadcom.com/xapis/nsx-t-data-center-rest-api/latest/
+- VMware PowerCLI Reference: https://developer.broadcom.com/powercli
 - IBM Cloud VPC Networking Concepts: https://cloud.ibm.com/docs/vpc?topic=vpc-about-networking-for-vpc
 - IBM Cloud VPC Network Flows: https://cloud.ibm.com/docs/vpc-journey?topic=vpc-journey-vpc-network-flows
 - Building a vendor-agnostic flow-based SDN for IBM Cloud: https://developer.ibm.com/articles/awb-building-vendor-agnostic-flow-based-sdn-ibm-cloud/

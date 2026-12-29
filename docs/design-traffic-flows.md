@@ -124,8 +124,8 @@ Without suppression, every ARP broadcast floods across the tunnel. With hundreds
 1. **Power off** VM-A on VMware — MAC ages out of bridge FDB, neighbor entry becomes FAILED
 2. **Route daemon** detects .50 is stale after 5 consecutive cycles (~5 min) — removes VNI reserved IP and TEE+DROP rules
 3. **Provision** a new VPC VSI on Subnet A with the same IP (192.168.10.50)
-4. **Route daemon** detects the new VSI within 60s — adds /32 route for .50 → VPC gateway
-5. Return traffic to .50 now routes via /32 → VPC gateway → new VSI instead of the tunnel
+4. **Route daemon** detects the new VSI within 60s — adds a /32 route for .50 on the first Subnet A interface
+5. Return traffic to .50 now follows the /32 route → VPC fabric → new VSI instead of the tunnel
 6. Outbound from new VSI: egress CR → L2 VPN VSI → VMware → NSX T1 → internet (same as flow 5)
 
 ## Transit Gateway Prefix Filters

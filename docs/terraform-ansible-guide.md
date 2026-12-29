@@ -8,13 +8,13 @@ By the end of this guide you will have:
 
 - All VPC, Transit Gateway, NSX and vSphere resources created by one Terraform apply.
 - WireGuard, the VXLAN bridge and the route daemon configured on both sides by Ansible.
-- The same environment as the bash-script tutorial, removable with `make destroy`.
+- The same network as the bash-script tutorial, with a simpler route daemon, removable with `make destroy`.
 
 ![Stretched network between VMware and IBM Cloud VPC](images/tutorial-stretched-network.drawio.svg)
 
 [Download the diagram](images/tutorial-stretched-network.drawio.svg). Bold items are what this guide creates. Grey items already exist. Key: 1 the L2 VPN VSI bridges Subnet B; 2 WireGuard and VXLAN cross the Transit Gateway; 3 the L2 VPN Host joins the NSX segment; 4 test VSIs and VMs share 192.168.10.0/24.
 
-Both approaches produce the same result. The Terraform and Ansible path adds declarative infrastructure management and automatic dependency ordering.
+The Terraform and Ansible path adds declarative infrastructure management and automatic dependency ordering. It does not do everything the bash scripts do. Its route daemon maintains only the /32 routes for VSIs on Subnet A. It does not discover new VMware VMs, reserve their addresses or create more network interfaces: the VMware addresses are the fixed list in the Terraform and Ansible settings. If you need VMware VMs to be picked up automatically, use the bash scripts.
 
 ## Terms used in this guide
 
@@ -37,7 +37,7 @@ git clone https://github.com/commsology/l2-unicast-stretched-network.git
 cd l2-unicast-stretched-network
 ```
 
-The guide reads your credentials from a `.env` file in the root of the clone. Its contents are listed in step 1 of the [stretched network tutorial](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/tutorial.md).
+The guide reads your credentials from a `.env` file in the root of the clone. Its contents are listed under "Before you begin" in the [stretched network tutorial](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/tutorial.md).
 
 ### Tools
 
@@ -100,7 +100,7 @@ Terraform reads credentials from environment variables prefixed with `TF_VAR_`. 
 cat > terraform/env.sh <<'EOF'
 #!/usr/bin/env bash
 # Maps .env credentials to Terraform variables
-source "$(dirname "$0")/../.env"
+source "$(dirname "${BASH_SOURCE[0]:-$0}")/../.env"
 
 export TF_VAR_ibmcloud_api_key="$IC_API_KEY"
 export TF_VAR_vcenter_ip="$vCenter_IP_address"
@@ -137,7 +137,7 @@ nsx_t0_public_snat_ip    = "<t0-public-snat-ip>"       # the dedicated public SN
 
 ## Step 3: Review defaults
 
-All tuneable parameters are in `terraform/terraform.tfvars`. The defaults match the current bash script configuration (`scripts/build/00-vpc.conf`). Review and adjust if needed:
+All tuneable parameters are in `terraform/terraform.tfvars`. The defaults match the bash script configuration (`scripts/build/00-vpc.conf`) except for MTU: Terraform uses jumbo frames, and the bash scripts do not unless you turn them on. Review and adjust if needed:
 
 | Parameter | Default | Purpose |
 |-----------|---------|---------|
@@ -146,7 +146,7 @@ All tuneable parameters are in `terraform/terraform.tfvars`. The defaults match 
 | `tgw_name` | `tgw-de` | Existing Transit Gateway name |
 | `subnet_a_cidr` | `192.168.10.0/24` | Workload subnet (overlapping) |
 | `subnet_b_cidr` | `192.168.20.0/24` | Transit subnet |
-| `jumbo_frames` | `true` | Enable 9000 MTU on underlay |
+| `underlay_mtu`, `wg_mtu`, `vxlan_mtu` | `9000`, `8940`, `8800` | MTU values. Without jumbo frames, use `1500`, `1440`, `1350`; changing `jumbo_frames` alone changes nothing |
 | `vmware_l2vpn_host_ip` | `10.134.159.122` | L2 VPN Host classic VLAN transport IP |
 | `vmware_vm_a_ip` | `192.168.10.50` | Workload VM A IP |
 | `vmware_vm_b_ip` | `192.168.10.60` | Workload VM B IP |
@@ -373,4 +373,4 @@ make apply
 | VNI operations | Raw VPC REST API | Native Terraform resources |
 | WireGuard keys | Generated on-host, exchanged between scripts 10-11 | Generated in Terraform, deployed by Ansible |
 
-Both approaches are maintained in the repository.
+Both approaches are in the repository.

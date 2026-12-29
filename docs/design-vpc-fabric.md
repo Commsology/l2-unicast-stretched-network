@@ -68,13 +68,13 @@ The suppression of all BUM traffic is why this is a **unicast stretched network*
 
 | Fabric Behavior | Consequence | Project Workaround |
 |---|---|---|
-| Drops unknown unicast (no BUM) | Frames with unrecognised MACs are dropped | WireGuard encryption makes VXLAN payload opaque to fabric |
+| Drops unknown unicast (no BUM) | Frames with unrecognised MACs are dropped | VXLAN carries the frames inside UDP, and the fabric validates only the outer frame, which uses the VNI's own MAC (lab test 12) |
 | ARP proxy (no broadcast) | Fabric won't forward ARP for IPs it doesn't own | Bridge handles ARP locally; `neigh_suppress` caches responses |
-| Validates source IP/MAC | Bridged frames with non-VSI source IP/MAC are dropped | IP spoofing enabled on VNI (`allow_ip_spoofing: true`) + WireGuard hides bridged frames |
+| Validates source IP/MAC | Bridged frames with non-VSI source IP/MAC are dropped | IP spoofing enabled on VNI (`allow_ip_spoofing: true`) + VXLAN keeps the foreign MACs inside the UDP payload, where the fabric does not look (lab test 12) |
 | No broadcast domain (no BUM) | Gratuitous ARP is not flooded by the fabric | GARP is handled by the Linux bridge, not the VPC fabric |
 | **Same-subnet traffic is L2-switched** | TTL is not decremented, egress CRs never fire for destinations within the subnet CIDR | See "Same-subnet routing limitation" in this page |
 
-In short: WireGuard encrypts the VXLAN traffic so the fabric sees ordinary UDP between the L2 VPN VSI and the VMware endpoint. The source MAC/IP validation and unknown unicast rules don't apply to the bridged frames inside.
+In short: VXLAN wraps the bridged frames in UDP, so the fabric sees ordinary UDP between the L2 VPN VSI and the VMware endpoint, carrying the VNI's own MAC. The source MAC/IP validation and unknown unicast rules therefore do not apply to the frames inside. Lab test 12 (`docs/vpc-l2-behavior.md`) showed this with a VXLAN tunnel that had no WireGuard. WireGuard is there for security: it encrypts and authenticates the tunnel.
 
 > **Note on "L3 only":** Empirical testing (see `docs/vpc-l2-behavior.md`) shows the fabric does NOT decrement TTL for intra-subnet traffic — it switches at L2 within a subnet. The fabric is "L3-like" in its control plane (proxy-ARP, no broadcast, source validation) but switches unicast IP/ARP traffic at L2. Non-IP ethertypes (raw L2 frames, 802.1Q tags) are dropped.
 
@@ -239,9 +239,9 @@ iptables -t mangle -A PREROUTING -i ens10 -d 192.168.10.70 -j DROP
 4. **/32 routes must use `dev <subnet_a_iface>`** (not `via gateway dev br0`) — this is what makes proxy ARP work (different interface condition). The route daemon creates these automatically, always using the first Subnet A interface.
 5. **New Subnet A interfaces start DOWN** — the daemon must `ip link set <iface> up` after creating and attaching a new VNI. The bridge setup script also brings up all Subnet A interfaces at boot.
 
-**Why this approach avoids VPC detection:**
-The ip rule priority test proved VPC monitors the kernel's FIB/routing state. But iptables TEE+DROP operates in the **netfilter** layer, which is separate from the routing tables. VPC's hypervisor introspection does not appear to monitor netfilter rules.
+**Why this approach works:**
+The fabric delivers the packet on the strength of the API reservation alone. iptables PREROUTING runs before the kernel decides whether a packet is for local delivery, so TEE copies it and DROP discards it before the missing local route matters.
 
-**Adding new VMware VMs:** Automatic. The route daemon discovers new VMware VMs from the br0 neighbor table each poll cycle (60s). When a new IP appears, the daemon finds a VNI with available capacity and reserves the IP on it. If all VNIs are full (8 IPs per VNI), the daemon creates a new VNI on Subnet A, attaches it to the VSI, and reserves the IP there. TEE+DROP rules target the correct interface for each VNI. When a VM disappears (neighbor FAILED/absent for 5 consecutive cycles), the daemon removes the reservation and rules. State is persisted to `/var/lib/l2ext/vmware-ips.state` (format: `IP:VNI_ID:IFACE`) for boot restoration. **Limit: 8 IPs per VNI** (1 primary + 7 secondary). Max VNIs = profile NIC limit - 1 (cx3d-24x60: 9 VNIs = ~60 VMware VM IPs).
+**Adding new VMware VMs:** Automatic. The route daemon discovers new VMware VMs from the br0 neighbor table each poll cycle (60s). When a new IP appears, the daemon finds a VNI with available capacity and reserves the IP on it. If all VNIs are full (8 IPs per VNI), the daemon creates a new VNI on Subnet A, attaches it to the VSI, and reserves the IP there. TEE+DROP rules target the correct interface for each VNI. When a VM disappears (neighbor FAILED/absent for 5 consecutive cycles), the daemon removes the reservation and rules. State is persisted to `/var/lib/l2ext/vmware-ips.state` (format: `IP:VNI_ID:IFACE`) for boot restoration. **Limit: 8 IPs per VNI** (1 primary + 7 secondary). The number of VNIs is capped by `MAX_SUBNET_A_VNIS`, which script 10 sets to 4 for the default `cx2-2x4` profile (at most 28 secondary addresses, including .253 and .254). A higher cap needs a profile with more network interfaces.
 
 **Adding new VPC VSIs:** The /32 route daemon picks up new VSIs automatically within one poll cycle (60s). Proxy ARP on br0 handles VMware-side ARP resolution — no manual ARP entries needed.

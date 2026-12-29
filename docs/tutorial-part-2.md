@@ -15,7 +15,7 @@ By the end of the two parts you will have:
 - Two test VSIs in the VPC and two VMs in VMware that reach each other across the tunnel.
 - A passing test run for every layer of the stack.
 
-For the technical deep dive (traffic flows, VPC fabric behavior, troubleshooting), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/commsology/l2-unicast-stretched-network/blob/main/design.md).
+For the technical detail (traffic flows and VPC fabric behaviour), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/commsology/l2-unicast-stretched-network/blob/main/design.md).
 
 ## Terms used in this tutorial
 
@@ -139,8 +139,8 @@ ssh -i state/l2ext_key ubuntu@192.168.20.4 "sudo bridge link show"
 # Check route daemon
 ssh -i state/l2ext_key ubuntu@192.168.20.4 "sudo systemctl status l2vpn-route-daemon"
 
-# Check /32 routes exist
-ssh -i state/l2ext_key ubuntu@192.168.20.4 "ip route show | grep '/32 via'"
+# Check the /32 route for test VSI 1 (TEST_VSI_1_IP in state/resources.env)
+ssh -i state/l2ext_key ubuntu@192.168.20.4 "ip route show <test-vsi-1-ip>/32"
 ```
 
 **If it fails:**
@@ -211,7 +211,7 @@ This test simulates migrating VM-A from VMware to VPC — powers off the VM, pro
 bash scripts/test/run-all.sh --with-migration
 ```
 
-This adds stage 9, which takes several minutes (VSI provisioning and bandwidth tests). The script prints the iperf3 bandwidth through the tunnel before the move, the bandwidth inside the VPC after it, and the ratio between them. The test passes when VM-A and VM-B are reachable after the move. The bandwidth figures depend on the instance profile and are not checked.
+This adds stage 9, which takes several minutes (VSI provisioning and bandwidth tests). The script is meant to compare iperf3 bandwidth through the tunnel before the move with bandwidth inside the VPC after it. Do not rely on a figure from before the move, or on the ratio: the script uses 192.168.10.5 as the server address, which in this design is a test VSI and not the VMware host, so the tunnel is not measured. The test passes when VM-A and VM-B are reachable after the move. The bandwidth figures depend on the instance profile and are not checked.
 
 ---
 
@@ -241,26 +241,9 @@ The expected output is:
 
 The script waits for dependencies (e.g., instances must be deleted before subnets). Total time is typically 2-3 minutes.
 
-### Partial Teardown
+### What teardown always removes
 
-If you only want to tear down part of the environment:
-
-Tear down tunnel only (keep VPC resources)::
-```bash
-# Remove bridge and WireGuard on VPC side
-ssh -i state/l2ext_key ubuntu@192.168.20.4 "sudo systemctl stop l2vpn-route-daemon; sudo ip link del br0; sudo ip link del wg0"
-
-# Remove bridge and WireGuard on VMware side (via jump host)
-ssh -i state/l2ext_key -J ubuntu@192.168.20.4 ubuntu@<vmware-host-ip> "sudo ip link del br0; sudo ip link del wg0"
-```
-Then re-run scripts 10 and 11 to rebuild.
-
-Tear down VPC only (keep VMware)::
-```bash
-# Delete VPC resources (VSIs, subnets, routes, VPC)
-# The teardown script handles this — but skip the VMware section by
-# removing the VMware VMs from state/resources.env first
-```
+The script has no option to remove only the VPC side. On every run it deletes the VMware VMs `l2vpn-host`, `vm-a` and `vm-b` by name, whatever `state/resources.env` contains, and it deletes the NSX objects that step 2 created. It keeps the Ubuntu VM template so that a later deployment is faster.
 
 ---
 
@@ -306,9 +289,9 @@ ssh -i state/l2ext_key ubuntu@192.168.20.4 "sudo journalctl -u l2vpn-route-daemo
 
 #### New VSI on Subnet A doesn't have a /32 route
 
-The route daemon polls every 60 seconds. Wait one minute, then check:
+The route daemon polls every 60 seconds. Wait one minute, then check, with the address of the new VSI:
 ```bash
-ssh -i state/l2ext_key ubuntu@192.168.20.4 "ip route show | grep '/32 via'"
+ssh -i state/l2ext_key ubuntu@192.168.20.4 "ip route show <new-vsi-ip>/32"
 ```
 If the route still doesn't appear, check the daemon logs for API errors.
 

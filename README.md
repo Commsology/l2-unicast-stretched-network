@@ -4,6 +4,8 @@
 
 Migrate VMs one at a time from VMware on-premises to IBM Cloud VPC and keep their IP addresses, using a unicast-only stretched layer 2 network.
 
+**State (28 December 2026): record of a lab project.** The scripts were developed against a lab in April 2026, and the fabric tests are dated 2 and 8 April 2026. That lab has since been removed, and later changes to the repository have not been run against a cloud account.
+
 ![Diagram: the L2 VPN VSI in VPC and the L2 VPN Host in VMware are joined by a WireGuard tunnel through the Transit Gateway, so VSIs and VMs share 192.168.10.0/24.](docs/images/design.drawio.svg)
 
 [Download the diagram](docs/images/design.drawio.svg) to edit it in draw.io. Bold names are the components that this project builds; grey is the Transit Gateway.
@@ -16,7 +18,7 @@ This project provides the same migration model using open-source components (Wir
 
 VMware remains the network owner. The NSX T1 gateway (192.168.10.1) is the default gateway for the entire stretched segment — both VMware VMs and VPC VSIs. All internet and external connectivity flows through VMware.
 
-See [design.md](design.md) for the full technical design, traffic flows, and troubleshooting.
+See [design.md](design.md) for the design and links to the pages on the VPC fabric and the traffic flows.
 
 ## Architecture
 
@@ -42,7 +44,7 @@ VPC Subnet B (192.168.20.0/24)             VMware (192.168.10.0/24)
 
 VXLAN carries L2 frames between the two sites via a bridge (br0) on each side. VXLAN encapsulation wraps inner Ethernet frames (with foreign VMware MACs) inside standard UDP, and the fabric only validates the outer frame, which carries the VNI's own MAC (lab test 12, 8 April 2026: a VXLAN tunnel without WireGuard carried frames with a foreign inner MAC). WireGuard encrypts the VXLAN transport for confidentiality, integrity and mutual authentication, so the design can run over public networks.
 
-Each VMware IP must be reserved on a Subnet A VNI via the VPC API — the fabric only proxy-ARPs and delivers traffic for API-reserved IPs. Without the reservation, VSIs can't even ARP for VMware destinations. Infrastructure IPs (.253, .254) are reserved statically during provisioning. VMware VM IPs are auto-managed by the route daemon, which discovers them from the br0 neighbor table and creates/removes VNI reservations dynamically. When a VNI fills (8 IPs max), the daemon automatically creates a new VNI on Subnet A and attaches it to the VSI — scaling up to the profile's NIC limit (e.g., 9 Subnet A VNIs on cx3d-24x60 = ~60 VMware VMs).
+Each VMware IP must be reserved on a Subnet A VNI via the VPC API — the fabric only proxy-ARPs and delivers traffic for API-reserved IPs. Without the reservation, VSIs can't even ARP for VMware destinations. Infrastructure IPs (.253, .254) are reserved statically during provisioning. VMware VM IPs are auto-managed by the route daemon, which discovers them from the br0 neighbor table and creates/removes VNI reservations dynamically. When a VNI fills (8 IPs max), the daemon automatically creates a new VNI on Subnet A and attaches it to the VSI, up to the limit `MAX_SUBNET_A_VNIS`. Script 10 sets that limit to 4 for the default `cx2-2x4` profile, which gives at most 28 secondary addresses, including `.253` and `.254`. A higher limit needs a profile with more network interfaces.
 
 The VPC fabric delivers packets to the specific VNI that owns the reserved IP. When a packet arrives on a Subnet A interface, iptables TEE copies it to the VMware bridge MAC via br0, then DROP discards the original. This bridges the gap between the Subnet A interface (where VPC fabric delivers) and br0 (where the tunnel is). The route daemon manages TEE+DROP rules per-interface for each auto-discovered VMware VM.
 
@@ -54,7 +56,9 @@ The route daemon watches for both VPC VSIs (via the VPC API) and VMware VMs (via
 
 ### Prerequisites
 
-- IBM Cloud CLI with VPC infrastructure plugin (`ibmcloud plugin install vpc-infrastructure`)
+- IBM Cloud CLI with the VPC infrastructure and Transit Gateway plugins (`ibmcloud plugin install vpc-infrastructure` and `ibmcloud plugin install tg`)
+- `govc`, the VMware command-line tool
+- VPN access to the VPC, so your workstation can reach the VSIs over SSH
 - `jq`, `ssh`, `scp`, `curl`
 - `.env` file in the project root with IBM Cloud API key, vCenter, and NSX credentials (`lib/common.sh` loads it)
 - Existing Transit Gateway connecting VPC and VMware
@@ -62,11 +66,11 @@ The route daemon watches for both VPC VSIs (via the VPC API) and VMware VMs (via
 ### Deploy
 
 ```bash
-# 1. VMware setup
-bash scripts/build/01-setup-vmware.sh
-
-# 2. Generate SSH key and provision VPC
+# 1. Generate the SSH key (VMware setup puts it on the VMs)
 bash scripts/build/02-generate-ssh-key.sh
+
+# 2. VMware setup, then provision the VPC
+bash scripts/build/01-setup-vmware.sh
 bash scripts/build/03-vpc-provision.sh
 bash scripts/build/04-tgw-connection.sh
 bash scripts/build/05-security-groups.sh
@@ -98,7 +102,7 @@ VPC, Transit Gateway, and VMware all support MTU 9000. To enable:
 # In scripts/build/00-vpc.conf, change:
 JUMBO_FRAMES="true"
 
-# Then re-run scripts 06 and 07 to apply
+# Then re-run scripts 10 and 11 to apply
 ```
 
 This eliminates the MTU penalty from tunnel encapsulation (inner MTU goes from 1350 to 8800).
@@ -167,7 +171,10 @@ This eliminates the MTU penalty from tunnel encapsulation (inner MTU goes from 1
 ## Documentation
 
 - **[Tutorial part 1](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/tutorial.md)** and **[part 2](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/tutorial-part-2.md)** — Step-by-step deployment guide in two parts: prerequisites, each step with expected output, verification, troubleshooting, teardown, and recovery
-- **[design.md](design.md)** — Full technical design: HCX comparison, VPC fabric internals, all 6 traffic flows, /32 route architecture, performance considerations, troubleshooting
-- **[Terraform and Ansible guide](docs/terraform-ansible-guide.md)** — The same deployment with Terraform and Ansible instead of the numbered scripts
+- **[design.md](design.md)** — Design overview and HCX comparison
+- **[How the VPC fabric shapes the design](docs/design-vpc-fabric.md)** — Why each part is needed, the /32 routes and the route daemon
+- **[Traffic flows](docs/design-traffic-flows.md)** — The six flows, ARP suppression, migration and prefix filters
+- **[Glossary](docs/design-glossary.md)** — Networking terms used in the design
+- **[Terraform and Ansible guide](docs/terraform-ansible-guide.md)** — A deployment with Terraform and Ansible instead of the numbered scripts, with a simpler route daemon
 - **[VPC L2 behavior](docs/vpc-l2-behavior.md)** — VPC L2 fabric behavior findings from testing
 - **[Health UI](https://github.com/commsology/l2-unicast-stretched-network/blob/main/docs/health-ui.md)** — Health & config web UI: deployment, API reference, config change workflow, troubleshooting

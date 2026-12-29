@@ -11,7 +11,7 @@ By the end of the two parts you will have:
 - Two test VSIs in the VPC and two VMs in VMware that reach each other across the tunnel.
 - A passing test run for every layer of the stack.
 
-Each step tells you what it does, what to run, what to check, and what to do if it fails. This page covers steps 1 to 6; [part 2](tutorial-part-2.md) covers steps 7 to 12, cleanup and recovery. For the technical deep dive (traffic flows, VPC fabric behavior, troubleshooting), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/commsology/l2-unicast-stretched-network/blob/main/design.md).
+Each step tells you what it does, what to run, what to check, and what to do if it fails. This page covers steps 1 to 6; [part 2](tutorial-part-2.md) covers steps 7 to 12, cleanup and recovery. For the technical detail (traffic flows and VPC fabric behaviour), see the design pages in the L2 stretched network guides, which are also in the repository at [design.md](https://github.com/commsology/l2-unicast-stretched-network/blob/main/design.md).
 
 ![Stretched network between VMware and IBM Cloud VPC](images/tutorial-stretched-network.drawio.svg)
 
@@ -88,7 +88,7 @@ You also need `govc` (VMware CLI) for VMware operations:
 brew install govc
 
 # Linux
-curl -L -o /usr/local/bin/govc https://github.com/vmware/govmomi/releases/latest/download/govc_Linux_x86_64.tar.gz
+curl -L https://github.com/vmware/govmomi/releases/latest/download/govc_Linux_x86_64.tar.gz | sudo tar -C /usr/local/bin -xzf - govc
 ```
 
 ### Credentials (.env file)

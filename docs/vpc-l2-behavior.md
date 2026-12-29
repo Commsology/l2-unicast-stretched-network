@@ -141,6 +141,19 @@ The fabric does not inspect the guest's IP configuration. Its delivery decision 
 
 **Key finding:** Intra-subnet traffic is **not routed at L3** — the fabric does not decrement the TTL. Tracepath shows a single hop. A ping with TTL=1 succeeds normally (not expired). This means the fabric switches same-subnet traffic at L2 (VNI-encapsulated), even though it uses proxy-ARP and has no broadcast domain. The fabric is a **selective L2 switch** — it handles unicast IP and ARP at L2 within a subnet, but suppresses all other L2 behaviors (broadcast, multicast, GARP, raw frames, VLAN tags).
 
+### 12: VXLAN Deep Packet Inspection
+
+| Test | Expected | Actual | Result |
+|------|----------|--------|--------|
+| VXLAN tunnel (VNI 200, port 4790) without WireGuard, ping | Works | 0% loss, 5/5 packets | PASS |
+| Foreign inner MAC (aa:bb:cc:dd:ee:ff) through VXLAN | Works if no DPI | 0% loss, foreign MAC visible on VMware tcpdump | PASS |
+| Outer frame on br0 during VXLAN send | VNI MAC | VNI MAC confirmed; foreign MAC absent from outer frames | PASS |
+| Production ens9 capture during VMware to VPC traffic | VNI MAC only | All frames use the VNI MAC; the VMware MAC is only visible on br0 | PASS |
+
+**Key finding:** The VPC fabric does not inspect VXLAN-encapsulated UDP. A bare VXLAN tunnel (no encryption) carried traffic with a deliberately foreign inner source MAC through the fabric and the Transit Gateway to VMware. The outer Ethernet frame used the VNI's assigned MAC, which is all the fabric validates. WireGuard is therefore needed for security (confidentiality, integrity, mutual authentication), not to get past the fabric. The earlier idea that encryption makes the payload opaque to the fabric was wrong.
+
+**Test date:** 2026-04-08. The test script is `scripts/experiments/l2-behavior/l2-12-vxlan-dpi.sh` on branch `backup-2026-12-24` of this repository.
+
 ## Key Findings
 
 1. **Hybrid L2/L3 fabric:** VPC is not purely L3. Intra-subnet traffic is switched without TTL decrement (L2 behavior), but ARP is proxy-answered, broadcasts are suppressed, and source IP/MAC are validated (L3-like control plane).
@@ -157,12 +170,15 @@ The fabric does not inspect the guest's IP configuration. Its delivery decision 
 
 7. **VLAN tags are stripped/dropped:** 802.1Q tagged frames cannot traverse the fabric. The fabric operates on untagged frames only.
 
+8. **No VXLAN deep packet inspection:** The fabric validates only the outer frame of a VXLAN packet. Foreign inner MACs pass (test 12).
+
 ## Implications for L2 Unicast Stretched Network
 
-These findings refine why the VXLAN-over-WireGuard approach is necessary:
+These findings refine the approach:
 
 - **No broadcast domain** means ARP for unknown (VMware) IPs cannot be resolved by the VPC fabric — the Linux bridge must handle ARP locally via `neigh_suppress`
 - **No GARP flooding** means MAC mobility events (VM migration) cannot be signalled via standard L2 mechanisms within VPC — the bridge FDB must be updated via `/32` route changes
-- **Source IP/MAC validation** means bridged frames from VMware with non-VPC source addresses are dropped — `allow_ip_spoofing` on the VNI and WireGuard encryption (so these validations don't apply to bridged frames) are both required
+- **Source IP/MAC validation on raw frames** means frames bridged directly onto a VNI with a non-VPC source MAC are dropped. VXLAN avoids this because the outer frame carries the VNI's own MAC and the inner frame sits inside the UDP payload, which the fabric does not inspect (test 12)
+- **WireGuard provides encryption, integrity and mutual authentication.** The tunnel carries production traffic and can run over public networks. Its role is security, not getting past the fabric
 - **No TTL decrement** for intra-subnet traffic means VPC does switch at L2 within a subnet — the limitation is not that the fabric "can't do L2" but that it only does **controlled, validated unicast L2** with proxy-ARP as the sole discovery mechanism
 - **VLAN tags stripped** means VLAN-based segmentation cannot be used within a VPC subnet — all segmentation must use separate subnets or overlay tunnels

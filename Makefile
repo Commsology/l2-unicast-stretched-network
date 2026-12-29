@@ -2,7 +2,7 @@
 
 # ── Terraform + Ansible orchestration ──
 # Credentials: export TF_VAR_ibmcloud_api_key, TF_VAR_vcenter_*, TF_VAR_nsx_* before running.
-# Or: source .env && export TF_VAR_ibmcloud_api_key=$IBMCLOUD_API_KEY (etc.)
+# Or: source .env && export TF_VAR_ibmcloud_api_key=$IC_API_KEY (etc.)
 
 init:
 	cd terraform && terraform init
