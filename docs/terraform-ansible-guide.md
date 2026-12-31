@@ -1,6 +1,5 @@
 # Deploy a stretched L2 network with Terraform and Ansible
 
-<!-- evidence: none -->
 
 Deploy the stretched L2 network between VMware and IBM Cloud VPC with Terraform and Ansible, as an alternative to the numbered bash scripts.
 

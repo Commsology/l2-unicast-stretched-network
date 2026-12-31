@@ -1,6 +1,5 @@
 # Follow traffic through the VMware to VPC stretched network
 
-<!-- evidence: none -->
 
 The six traffic flows of the stretched layer 2 network, the gateway each one uses, and how ARP suppression, migration and Transit Gateway prefix filters work.
 

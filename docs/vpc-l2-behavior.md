@@ -1,6 +1,5 @@
 # IBM Cloud VPC L2 Behavior — Empirical Test Results
 
-<!-- evidence: executed where="lab VPC, eu-de-1 (account name not recorded)" date=2026-04-02 -->
 
 Measured behaviour of the IBM Cloud VPC fabric for ARP, broadcast, multicast, VLAN tags, IP spoofing and TTL between two VSIs in one subnet.
 
@@ -152,7 +151,7 @@ The fabric does not inspect the guest's IP configuration. Its delivery decision 
 
 **Key finding:** The VPC fabric does not inspect VXLAN-encapsulated UDP. A bare VXLAN tunnel (no encryption) carried traffic with a deliberately foreign inner source MAC through the fabric and the Transit Gateway to VMware. The outer Ethernet frame used the VNI's assigned MAC, which is all the fabric validates. WireGuard is therefore needed for security (confidentiality, integrity, mutual authentication), not to get past the fabric. The earlier idea that encryption makes the payload opaque to the fabric was wrong.
 
-**Test date:** 2026-04-08. The test script is `scripts/experiments/l2-behavior/l2-12-vxlan-dpi.sh` on branch `backup-2026-12-24` of this repository.
+**Test date:** 2026-04-08. The test script is [`scripts/experiments/l2-behavior/l2-12-vxlan-dpi.sh`](../scripts/experiments/l2-behavior/l2-12-vxlan-dpi.sh).
 
 ## Key Findings
 

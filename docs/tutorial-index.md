@@ -1,6 +1,5 @@
 # Stretch a VMware L2 network to IBM Cloud VPC in two parts
 
-<!-- evidence: none -->
 
 Follow two tutorial pages that stretch one VMware layer 2 segment into IBM Cloud VPC so VMs keep their IP addresses: build the VPC side, then connect and test.
 

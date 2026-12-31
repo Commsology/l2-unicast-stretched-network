@@ -3,7 +3,7 @@
 
 SSH_KEY_PATH="${PROJECT_ROOT}/state/l2ext_key"
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o LogLevel=ERROR"
-REPO_RAW_URL="https://raw.githubusercontent.com/neil1taylor/l2-unicast-stretched-network/main"
+REPO_RAW_URL="https://raw.githubusercontent.com/commsology/l2-unicast-stretched-network/main"
 
 # Run command on a VPC VSI via SSH (as root via sudo)
 run_on_vsi() {

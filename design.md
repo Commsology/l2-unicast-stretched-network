@@ -1,6 +1,5 @@
 # Design a unicast layer 2 stretch from VMware to VPC
 
-<!-- evidence: none -->
 
 Design of a layer 2 network that VMware extends into IBM Cloud VPC with a VXLAN-over-WireGuard bridge, so VMs migrate one at a time and keep their IP addresses.
 

@@ -1,6 +1,5 @@
 # Deploy a stretched L2 network from VMware to IBM Cloud VPC
 
-<!-- evidence: none -->
 
 Stretch one layer 2 subnet from VMware into IBM Cloud VPC with bash scripts so VMs keep their IP addresses. Part 1 of 2: build the VPC side.
 

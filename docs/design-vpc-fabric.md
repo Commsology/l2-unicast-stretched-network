@@ -1,6 +1,5 @@
 # How the VPC fabric shapes the stretched network design
 
-<!-- evidence: none -->
 
 How the IBM Cloud VPC fabric handles ARP, broadcast and same-subnet traffic, and why each part of the stretched network design is needed.
 

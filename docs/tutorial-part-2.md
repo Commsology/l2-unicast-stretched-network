@@ -1,6 +1,5 @@
 # Connect and test a stretched L2 network from VMware to VPC
 
-<!-- evidence: none -->
 
 Create the trusted profile, routes and test VSIs, configure both tunnel ends and run the tests. Part 2 of 2; it starts at Step 7.
 

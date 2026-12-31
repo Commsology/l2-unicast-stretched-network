@@ -1,6 +1,5 @@
 # L2 Unicast Stretched Network: VMware to IBM Cloud VPC
 
-<!-- evidence: none -->
 
 Migrate VMs one at a time from VMware on-premises to IBM Cloud VPC and keep their IP addresses, using a unicast-only stretched layer 2 network.
 
@@ -117,7 +116,7 @@ This eliminates the MTU penalty from tunnel encapsulation (inner MTU goes from 1
 
 ## Project Structure
 
-### Build Scripts (`scripts/build/`, run sequentially)
+### Build Scripts (`scripts/build/`, run in number order, except that 02 runs before 01)
 
 | Script | Purpose |
 |--------|---------|

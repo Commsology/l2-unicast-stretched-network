@@ -1,6 +1,5 @@
 # Glossary of layer 2, tunnelling and VPC networking terms
 
-<!-- evidence: none -->
 
 Definitions of the layer 2, tunnelling, VPC and NSX terms used in the design of a unicast stretched network between VMware and IBM Cloud VPC.
 

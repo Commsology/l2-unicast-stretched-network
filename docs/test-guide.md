@@ -115,22 +115,13 @@ ibmcloud is vpc-routing-table-route-create <vpc-id> <routing-table-id> \
 ibmcloud is vpc-routing-table-routes <vpc-id> <routing-table-id>
 ```
 
-### Inject /32 Host Routes During Migration
+### /32 host routes during migration
+
+The build scripts add no VPC custom route when a VM migrates. The route daemon on the L2 VPN VSI adds a `/32` route on the Subnet A interface for the primary address of each new VSI on Subnet A, within about 60 seconds. For a new VSI whose primary address is `192.168.10.50`:
 
 ```bash
-# When a VM migrates from on-prem to VPC — add /32 pointing to new VSI
-ibmcloud is vpc-routing-table-route-create <vpc-id> <routing-table-id> \
-  eu-de-1 \
-  192.168.10.50/32 \
-  --next-hop <new-vpc-vsi-ip> \
-  --name migrated-vm-a \
-  --action deliver
-
-# When on-prem route is no longer needed — delete tunnel route
-ibmcloud is vpc-routing-table-route-delete <vpc-id> <routing-table-id> <route-id>
-
-# List all routes
-ibmcloud is vpc-routing-table-routes <vpc-id> <routing-table-id>
+# On the L2 VPN VSI: expect "192.168.10.50 dev ens9"
+ip route show 192.168.10.50/32
 ```
 
 ---
@@ -517,10 +508,10 @@ VPC, Transit Gateway, and VMware all support MTU 9000 (jumbo frames). With jumbo
 | 1500 (default) | 1440 | **1350** | Applications must use reduced MTU |
 | 9000 (jumbo) | 8940 | **8800** | No fragmentation — inner MTU exceeds 1500 |
 
-Jumbo frames are controlled by `JUMBO_FRAMES` in `config/vpc.conf`:
+Jumbo frames are controlled by `JUMBO_FRAMES` in `scripts/build/00-vpc.conf`:
 
 ```bash
-# config/vpc.conf
+# scripts/build/00-vpc.conf
 JUMBO_FRAMES="true"   # enables MTU 9000 on all interfaces
 ```
 
@@ -529,7 +520,7 @@ When enabled, the config derives all MTU values automatically:
 - WireGuard (wg0): 8940 (9000 - 60 overhead)
 - VXLAN (vxlan0): 8800 (8940 - 50 overhead, rounded down)
 
-Scripts 06 and 07 apply these MTUs to all interfaces (ens3/ens224, wg0, vxlan0, br0). No manual MTU configuration is needed.
+Scripts 10 and 11 apply these MTUs to all interfaces (ens3/ens224, wg0, vxlan0, br0). No manual MTU configuration is needed.
 
 To verify jumbo frames work end-to-end after deployment:
 ```bash
@@ -545,7 +536,7 @@ ping -M do -s 8972 10.134.159.122   # 8972 + 28 = 9000
 |---|---|---|
 | Ping fails, no ARP reply | Bridge not forwarding or interface not attached to br0 | `ip link set ens3 master br0 && ip link set br0 up` |
 | Subnet A VSI can't ping VMware VM directly | VPC fabric handles 192.168.10.x at L2 — egress CR never fires for same-subnet destinations | By design: route through L2 VPN VSI (192.168.10.254) which bridges to VMware |
-| Return traffic (VMware → Subnet A) fails | Missing /32 route on L2 VPN VSI, or route daemon not running | Check `systemctl status l2vpn-route-daemon` and `journalctl -u l2vpn-route-daemon`. Manual fix: `ip route add 192.168.10.5/32 via 192.168.20.1` |
+| Return traffic (VMware → Subnet A) fails | Missing /32 route on L2 VPN VSI, or route daemon not running | Check `systemctl status l2vpn-route-daemon` and `journalctl -u l2vpn-route-daemon`. Manual fix: `ip route replace 192.168.10.5/32 dev ens9` |
 | L2 VPN VSI can't ARP for VMware VMs | Overlay IP on br0 is /32 instead of /24 — kernel has no source IP for ARP | Must use `/24` address: `ip addr add 192.168.10.254/24 dev br0`. The /32 return routes override the connected /24 route for VPC IPs |
 | WireGuard tunnel ping fails | SG blocking UDP 51820 | Add SG rule for UDP 51820 from remote IP |
 | VXLAN over WireGuard not working | WireGuard tunnel not up, or VXLAN endpoints not using WG IPs | Verify `wg show` on both sides; VXLAN must use 172.16.255.x not underlay IPs |
@@ -559,7 +550,7 @@ ping -M do -s 8972 10.134.159.122   # 8972 + 28 = 9000
 
 ## MTU Reference
 
-Controlled by `JUMBO_FRAMES` in `config/vpc.conf`. All values are derived automatically.
+Controlled by `JUMBO_FRAMES` in `scripts/build/00-vpc.conf`. All values are derived automatically.
 
 | Setting | Underlay | WireGuard (wg0) | VXLAN (vxlan0) | Inner payload |
 |---|---|---|---|---|
@@ -581,8 +572,8 @@ ping -M do -s 8772 -c 4 192.168.10.50   # 8772 + 28 = 8800
 
 - IBM Cloud VPC Custom Routes: https://cloud.ibm.com/docs/vpc?topic=vpc-create-vpc-route
 - IBM Cloud VPC IP Spoofing: https://cloud.ibm.com/docs/vpc?topic=vpc-ip-spoofing-about
-- NSX-T API Reference: https://developer.vmware.com/apis/nsx-t
-- VMware PowerCLI Reference: https://developer.vmware.com/docs/powercli
+- NSX-T API Reference: https://developer.broadcom.com/xapis/nsx-t-data-center-rest-api/latest/
+- VMware PowerCLI Reference: https://developer.broadcom.com/powercli
 - IBM Cloud VPC Networking Concepts: https://cloud.ibm.com/docs/vpc?topic=vpc-about-networking-for-vpc
 - IBM Cloud VPC Network Flows: https://cloud.ibm.com/docs/vpc-journey?topic=vpc-journey-vpc-network-flows
 - Building a vendor-agnostic flow-based SDN for IBM Cloud: https://developer.ibm.com/articles/awb-building-vendor-agnostic-flow-based-sdn-ibm-cloud/
